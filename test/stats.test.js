@@ -23,6 +23,7 @@ test('accords, rounds and accords after one round, over a folder of topics', () 
     long: ['alpha: plan|DONE', 'beta: no|DONE', 'alpha: v2|DONE', 'beta: no|DONE', 'alpha: v3|DONE', 'beta: yes|ACCORD|DONE'],
     reopened: ['alpha: plan|DONE', 'beta: yes|ACCORD|DONE', 'dana: but what about X?', 'alpha: X handled|DONE'],
     stuck: ['dana: decide Y', 'alpha: plan|DONE', 'beta: no|DONE'],
+    'signed-alone': ['dana: decide Z', 'alpha: plan, and I agree|ACCORD|DONE'],
   });
   const config = loadConfig(r.dir);
   const s = folderStats(r.ring, config);
@@ -31,17 +32,18 @@ test('accords, rounds and accords after one round, over a folder of topics', () 
     ['long', 'accord', 3, true, 3, false, 0],
     ['quick', 'accord', 1, true, 1, true, 0],
     ['reopened', 'open', 1, true, 1, true, 1],
+    ['signed-alone', 'open', 0, false, null, false, 1],
     ['stuck', 'open', 1, false, null, false, 1],
   ]);
   assert.deepEqual(s.totals, {
-    topics: 5,
+    topics: 6,
     accords: 4,
     firstRoundAccords: 3,
-    meanRounds: 7 / 5,
+    meanRounds: 7 / 6,
     meanRoundsToAccord: 6 / 4,
     maxRounds: 3,
-    topicsWithHuman: 2,
-    byState: { accord: 3, open: 2 },
+    topicsWithHuman: 3,
+    byState: { accord: 3, open: 3 },
   });
 });
 

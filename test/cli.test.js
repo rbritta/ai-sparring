@@ -46,7 +46,10 @@ test('--help and --version', async () => {
   assert.equal(help.code, 0);
   for (const c of ['init', 'new', 'post', 'turn', 'spar', 'status', 'check', 'stats', 'protocol']) assert.match(help.out, new RegExp(`\\n  ${c} `));
   assert.equal((await cli(['--version'])).out, require('../package.json').version);
-  assert.equal((await cli(['status', '--help'])).code, 0);
+  const spar = await cli(['spar', '--help']);
+  assert.equal(spar.code, 0);
+  assert.match(spar.out, /^Usage: ai-sparring spar <topic>\n[\s\S]*Options: --max-turns <n>, --config <file>, --help/);
+  assert.match((await cli(['init', '--help'])).out, /Options: --help/, 'init takes no --config');
 });
 
 test('init writes a starting sparring.json once', async () => {
@@ -55,6 +58,7 @@ test('init writes a starting sparring.json once', async () => {
   assert.equal(first.code, 0);
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'sparring.json'), 'utf8')).agents.length, 2);
   assert.match((await cli(['init', dir])).err, /exists; edit it instead/);
+  assert.match((await cli(['init', tmpDir(), '--config', 'x.json'])).err, /init: unknown option --config/, 'an option it would ignore is refused');
 });
 
 test('new, spar, status and stats on a whole topic', async () => {
@@ -75,8 +79,25 @@ test('new, spar, status and stats on a whole topic', async () => {
   assert.equal(json.state, 'accord');
   const again = await cli(['turn', topic]);
   assert.deepEqual([again.code, again.err], [3, 'no turn: the topic reached an accord; a message from the human reopens it']);
+  const idle = await cli(['spar', topic]);
+  assert.deepEqual([idle.code, idle.out], [3, 'stopped: the topic reached an accord; a message from the human reopens it'], 'spar that ran no turn is "nothing to do"');
   const stats = await cli(['stats', r.ring]);
   assert.match(stats.out, /^1 topic in .*\n {2}reached an accord: 1 \(100%\); after one round: 0 \(0%\) of them\n {2}rounds: 2\.0 on average/);
+});
+
+test('new: the hint runs as printed, a topic folder may hold its own sparring.json, a missing brief creates nothing', async () => {
+  const r = ring({ config: { agents: [{ name: 'alpha', kind: 'host' }, { name: 'beta', kind: 'host' }] } });
+  const topic = path.join(r.ring, 'hosted');
+  write(path.join(topic, 'sparring.json'), JSON.stringify({ maxRounds: 2 }));
+  const made = await cli(['new', topic]);
+  assert.equal(made.code, 0, made.err);
+  assert.match(made.out, /alpha opens \(ai-sparring post .*hosted --as alpha\)/);
+  const missing = path.join(r.ring, 'no-brief');
+  assert.match((await cli(['new', missing, '--brief', path.join(r.root, 'nope.md')])).err, /no file .*nope\.md/);
+  assert.equal(fs.existsSync(missing), false);
+  const human = await cli(['post', topic, '--as', 'dana'], { stdin: 'Decide it.' });
+  assert.equal(human.code, 0, human.err);
+  assert.doesNotMatch((await cli(['status', topic])).out, /no done marker/, 'the human never writes DONE');
 });
 
 test('post and check: the host posts on its turn, check fails on a broken citation', async () => {
@@ -95,6 +116,19 @@ test('post and check: the host posts on its turn, check fails on a broken citati
   assert.equal((await cli(['check', r.dir, '--file', '001-alpha.md'])).code, 0);
   assert.match((await cli(['check', r.dir, '--file', '009-x.md'])).err, /no message 009-x\.md/);
   assert.equal((await cli(['turn', r.dir])).code, 3, 'a host is never called');
+});
+
+test('a turn prints the model and the tokens it reported', async () => {
+  const r = ring({ config: { agents: [{ name: 'alpha', kind: 'claude' }, { name: 'beta', kind: 'host' }] }, messages: { '001-dana.md': 'Decide it.' } });
+  const claude = {
+    query: () => (async function* stream() {
+      yield { type: 'assistant', message: { model: 'claude-test-1', content: [] } };
+      yield { type: 'result', subtype: 'success', is_error: false, result: 'Plan.\nDONE', session_id: 's', usage: { input_tokens: 1200, output_tokens: 300 } };
+    })(),
+  };
+  const t = await cli(['turn', r.dir], { sdks: { claude } });
+  assert.equal(t.code, 0, t.err);
+  assert.match(t.out, /^alpha wrote 002-alpha\.md in \d+s \(claude-test-1, 1200 tokens in, 300 out\), 0 citations$/);
 });
 
 test('protocol prints the rules for the topic', async () => {

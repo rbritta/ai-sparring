@@ -2,8 +2,9 @@
 const { tmpDir, write, CART } = require('./helpers');
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
-const { findCitations, checkCitations } = require('../src/citations');
+const { findCitations, checkCitations, locate } = require('../src/citations');
 
 const cites = (text) => findCitations(text).citations.map((c) => `${c.file}:${c.start}-${c.end}`);
 
@@ -92,5 +93,76 @@ test('a folder cited with a line is unreadable, not broken', () => {
   write(path.join(ws, 'pkg.v2/index.js'), 'x\n');
   const r = checkCitations('pkg.v2:1', [ws]);
   assert.equal(r.citations[0].status, 'unreadable');
+  assert.equal(r.broken.length, 0);
+});
+
+test('a citation in the text of a link is read against the link target', () => {
+  const ws = workspace();
+  const r = checkCitations('The rate is set in [cart.js:3](src/cart.js#L3), and the total in [cart.js:5](src/cart.js).', [ws]);
+  assert.deepEqual(r.citations.map((c) => [c.file, c.start, c.status]), [['src/cart.js', 3, 'ok'], ['src/cart.js', 5, 'ok']]);
+  assert.equal(r.broken.length, 0);
+  assert.deepEqual(cites('[a.js:3](https://example.com/repo/a.js)'), ['a.js:3-3'], 'a web link names no workspace file');
+});
+
+test('citations inside a code block indented in a list are quotes too', () => {
+  assert.deepEqual(cites('1. The trace:\n\n   ```\n   at src/legacy/old.js:412:9\n   ```\n2. src/cart.js:3'), ['src/cart.js:3-3']);
+});
+
+test('a quote is the cited lines in order: a line left out needs an elision line', () => {
+  const ws = workspace();
+  const skipped = 'src/cart.js:5-8\n```js\nfunction total(items) {\n  return Math.round(sum * (1 + TAX_RATE) * 100) / 100;\n}\n```';
+  assert.equal(checkCitations(skipped, [ws]).citations[0].status, 'quote', 'the line that computes sum is left out without a mark');
+  const elided = 'src/cart.js:5-8\n```js\nfunction total(items) {\n  // ...\n  return Math.round(sum * (1 + TAX_RATE) * 100) / 100;\n}\n```';
+  assert.equal(checkCitations(elided, [ws]).citations[0].status, 'ok');
+});
+
+test('a quote may be part of a line, but not a cut word or number', () => {
+  const ws = workspace();
+  const cut = 'src/cart.js:3\n```js\nconst TAX_RATE = 0.1\n```';
+  assert.equal(checkCitations(cut, [ws]).citations[0].status, 'quote', '0.1 is not 0.15');
+  const part = 'src/cart.js:7\n```js\nMath.round(sum * (1 + TAX_RATE) * 100)\n```';
+  assert.equal(checkCitations(part, [ws]).citations[0].status, 'ok');
+});
+
+test('a range that runs backwards and line 0 say what is wrong', () => {
+  const ws = workspace();
+  const r = checkCitations('src/cart.js:7-5 and src/cart.js:0', [ws]);
+  assert.deepEqual(r.citations.map((c) => c.status), ['past-end', 'past-end']);
+  assert.match(r.citations[0].detail, /ends before it starts/);
+  assert.match(r.citations[1].detail, /counted from 1/);
+});
+
+test('a link inside the workspace that leads out of it is not read', () => {
+  const ws = workspace();
+  const elsewhere = tmpDir();
+  write(path.join(elsewhere, 'secret.env'), 'TOKEN=abc\nOTHER=1\n');
+  fs.symlinkSync(elsewhere, path.join(ws, 'vendor'), 'junction');
+  const r = checkCitations('vendor/secret.env:9 and\n\nvendor/secret.env:1\n```\nTOKEN=abc\n```', [ws]);
+  assert.deepEqual(r.citations.map((c) => c.status), ['outside', 'outside']);
+  assert.match(r.citations[0].detail, /link out of the workspace/);
+  assert.ok(!r.citations.some((c) => /lines?/.test(c.detail)), 'nothing about the file leaks');
+  fs.mkdirSync(path.join(ws, 'lib'));
+  fs.symlinkSync(path.join(ws, 'src'), path.join(ws, 'lib', 'src'), 'junction');
+  assert.equal(checkCitations('lib/src/cart.js:3', [ws]).citations[0].status, 'ok', 'a link that stays inside is followed');
+});
+
+test('a Windows path read on another system is outside, not missing', () => {
+  const ws = workspace();
+  assert.deepEqual(locate('C:\\Users\\dana\\shop\\cart.js', [ws], 'linux'), { outside: true });
+});
+
+test('a file that cannot be read is unreadable, not an error', (t) => {
+  const ws = workspace();
+  const real = fs.readFileSync;
+  t.after(() => {
+    fs.readFileSync = real;
+  });
+  fs.readFileSync = (file, ...rest) => {
+    if (String(file).endsWith('cart.js')) throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+    return real(file, ...rest);
+  };
+  const r = checkCitations('src/cart.js:3', [ws]);
+  assert.equal(r.citations[0].status, 'unreadable');
+  assert.match(r.citations[0].detail, /EPERM/);
   assert.equal(r.broken.length, 0);
 });

@@ -30,7 +30,7 @@ If there is none, ask the user where the topics should live and which model and 
    - where you may be wrong.
 
    End with `DONE`. The post prints any broken citation at once: fix it and post again only if the post was refused; otherwise say so in your next message.
-3. **Their turn.** Run `npx ai-sparring turn <topic>` in the background; a turn can take minutes. Do not poll; wait for it to finish. Exit 3 means it is not their turn (read the message it prints); exit 1, the agent failed and nothing was saved.
+3. **Their turn.** Run `npx ai-sparring turn <topic>` in the background; a turn can take minutes. Do not poll; wait for it to finish. Exit 3 means it is not their turn (read the message it prints); exit 1, the agent failed and nothing was saved; exit 2, a setup error to fix before anything else (a bad `sparring.json`, a missing workspace folder, the agent's SDK not installed: the message says which).
 4. **Answer.** Read their reply and check every fact it states against the code before you agree; the runner already listed the broken citations. Disagree with evidence where they are wrong. Post your next message.
 5. **Accord.** Write `ACCORD` on the line before `DONE` only when you accept their latest proposal as it stands. If they wrote `ACCORD`, the topic is closed.
 6. **Bring it to the user**, in a few lines: what changes, what was measured or checked, what is theirs to decide. Nothing is implemented without their approval.

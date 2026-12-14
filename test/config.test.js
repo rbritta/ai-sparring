@@ -77,9 +77,17 @@ test('values are checked', () => {
   refused({ agents: [{ name: 'a', kind: 'claude', settingSources: ['all'] }, { name: 'b', kind: 'host' }] }, /settingSources/);
 });
 
-test('an agent can never be given a tool that writes', () => {
-  refused({ agents: [{ name: 'a', kind: 'claude', tools: ['Read', 'Edit'] }, { name: 'b', kind: 'host' }] }, /"Edit" can change files/);
-  refused({ agents: [{ name: 'a', kind: 'claude', tools: ['Bash'] }, { name: 'b', kind: 'host' }] }, /"Bash" can change files/);
+test('an agent can only be given reading tools', () => {
+  refused({ agents: [{ name: 'a', kind: 'claude', tools: ['Read', 'Edit'] }, { name: 'b', kind: 'host' }] }, /"Edit" is not one of the reading tools/);
+  refused({ agents: [{ name: 'a', kind: 'claude', tools: ['Bash'] }, { name: 'b', kind: 'host' }] }, /"Bash" is not one/);
+  for (const tool of ['WebFetch', 'WebSearch', 'Task', 'Agent', 'mcp__github__create_issue']) {
+    refused({ agents: [{ name: 'a', kind: 'claude', tools: ['Read', tool] }, { name: 'b', kind: 'host' }] }, new RegExp(`"${tool}" is not one`));
+  }
+  assert.deepEqual(loadConfig(ring({ config: { agents: [{ name: 'a', kind: 'claude', tools: ['Read'] }, { name: 'b', kind: 'host' }] } }).dir).agents[0].tools, ['Read']);
+});
+
+test('a workspace folder that does not exist is an error, not a silent empty workspace', () => {
+  refused({ workspace: ['../srcc'] }, /workspace folder .*srcc does not exist/);
 });
 
 test('no configuration, or one that is not JSON, is a ConfigError', () => {

@@ -40,15 +40,35 @@ function readMessages(dir, config) {
 const fileName = (n, speaker) => `${String(n).padStart(3, '0')}-${speaker}.md`;
 
 /**
+ * Takes number `n` for one writer: a claim file in .sparring/claims/ that only one writer can create, so
+ * two writers that read the same last number never both use it.
+ */
+function claim(dir, n) {
+  const file = statePath(dir, 'claims', String(n).padStart(3, '0'));
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  try {
+    fs.writeFileSync(file, '', { flag: 'wx' });
+    return true;
+  } catch (err) {
+    if (err.code === 'EEXIST') return false;
+    throw err;
+  }
+}
+
+/**
  * Writes the next message of `speaker`, numbered after the last one. With `expect`, only if that is the
  * number it gets: a message written by someone else since then means the topic changed under the writer.
- * Never replaces a file. Both refusals throw with `code: 'EEXIST'`.
+ * Without it, a number another writer just took makes it take the next one. Never replaces a file. Both
+ * refusals throw with `code: 'EEXIST'`.
  */
 function writeMessage(dir, speaker, text, { expect } = {}) {
   const messages = listMessages(dir);
-  const n = messages.length ? messages[messages.length - 1].n + 1 : 1;
-  if (expect !== undefined && n !== expect) {
-    throw Object.assign(new Error(`the topic changed: the next number is ${n}, not ${expect}`), { code: 'EEXIST' });
+  let n = messages.length ? messages[messages.length - 1].n + 1 : 1;
+  const changed = () => Object.assign(new Error(`the topic changed: the next number is not ${expect}`), { code: 'EEXIST' });
+  if (expect !== undefined && n !== expect) throw changed();
+  while (!claim(dir, n)) {
+    if (expect !== undefined) throw changed();
+    n++;
   }
   const file = fileName(n, speaker);
   const body = String(text).replace(/\s+$/, '') + '\n';

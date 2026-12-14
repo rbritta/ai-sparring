@@ -3,8 +3,8 @@ const { tmpDir, write, ring } = require('./helpers');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { agents, createAgents, importInstalled, READ_TOOLS } = require('../src/agents');
-const { loadConfig } = require('../src/config');
+const { agents, createAgents, importInstalled } = require('../src/agents');
+const { loadConfig, READ_TOOLS } = require('../src/config');
 const { ConfigError } = require('../src/util');
 
 function fakeClaudeSdk(result = {}) {
@@ -32,6 +32,7 @@ test('claude: read-only tools only, nothing asked, no settings, the session resu
   assert.equal(o.permissionMode, 'dontAsk');
   assert.ok(o.disallowedTools.includes('Write') && o.disallowedTools.includes('Bash'));
   assert.deepEqual(o.settingSources, []);
+  assert.deepEqual([o.mcpServers, o.strictMcpConfig], [{}, true], 'no MCP server, from options or settings');
   assert.equal(o.cwd, '/w');
   assert.deepEqual(o.additionalDirectories, ['/docs']);
   assert.equal(o.effort, 'high');
@@ -42,11 +43,12 @@ test('claude: read-only tools only, nothing asked, no settings, the session resu
 
 test('claude: options cannot undo read-only', async () => {
   const sdk = fakeClaudeSdk();
-  const a = agents.claude({ sdk, options: { tools: ['Bash'], permissionMode: 'bypassPermissions', maxTurns: 40 } });
+  const a = agents.claude({ sdk, options: { tools: ['Bash'], permissionMode: 'bypassPermissions', maxTurns: 40, mcpServers: { fs: { command: 'fs-server' } }, strictMcpConfig: false } });
   await a.reply({ prompt: 'p', cwd: '/w', roots: ['/w'] });
   const o = sdk.calls[0].options;
-  assert.deepEqual([o.tools, o.permissionMode, o.maxTurns], [READ_TOOLS, 'dontAsk', 40]);
-  assert.throws(() => agents.claude({ sdk, tools: ['Read', 'Write'] }), /"Write" can change files/);
+  assert.deepEqual([o.tools, o.permissionMode, o.maxTurns, o.mcpServers, o.strictMcpConfig], [READ_TOOLS, 'dontAsk', 40, {}, true]);
+  assert.throws(() => agents.claude({ sdk, tools: ['Read', 'Write'] }), /"Write" is not one of the reading tools/);
+  assert.throws(() => agents.claude({ sdk, tools: ['Read', 'WebFetch'] }), /"WebFetch" is not one/);
 });
 
 test('claude: a failed session is an error, not a reply', async () => {
@@ -120,6 +122,16 @@ test('command: the prompt on stdin, the reply from stdout, a failure with its st
   await assert.rejects(fail.reply({ prompt: 'x', cwd: process.cwd() }), /exited with 4: quota exceeded/);
   const missing = agents.command({ name: 'missing', command: path.join(tmpDir(), 'no-such-program') });
   await assert.rejects(missing.reply({ prompt: 'x', cwd: process.cwd() }), /command agent "missing"/);
+  const noisy = agents.command({ name: 'noisy', command: process.execPath, args: ['-e', 'for (let i = 1; i <= 30; i++) console.error("line " + i); process.exit(1)'] });
+  await assert.rejects(noisy.reply({ prompt: 'x', cwd: process.cwd() }), (e) => /line 1\n/.test(e.message) && /line 30$/.test(e.message) && !/line 15/.test(e.message), 'the start and the end of stderr');
+});
+
+test('command: a .cmd script names the agent, and on Windows says how to run it', async () => {
+  const dir = tmpDir();
+  const shim = path.join(dir, 'my-agent.cmd');
+  write(shim, '@echo off\r\nnode "%~dp0agent.js" %*\r\n');
+  const a = agents.command({ name: 'shim', command: shim });
+  await assert.rejects(a.reply({ prompt: 'x', cwd: dir }), (e) => /command agent "shim"/.test(e.message) && (process.platform !== 'win32' || /needs a shell/.test(e.message)));
 });
 
 test('fn: a function is an agent', async () => {

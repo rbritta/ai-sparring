@@ -5,9 +5,11 @@ Everything the CLI does, from code: `const sparring = require('ai-sparring')`. T
 ## A topic in a script
 
 ```js
+const fs = require('node:fs');
 const { loadConfig, createAgents, post, spar } = require('ai-sparring');
 
 async function decide(topic, question) {
+  fs.mkdirSync(topic, { recursive: true });       // post writes into a topic folder that exists
   const config = loadConfig(topic);                // sparring.json next to the topic, checked
   post(topic, { config, as: config.human, text: question });
   const agents = createAgents(config);             // SDKs load on the first reply
@@ -33,9 +35,9 @@ const fake = agents.fn('fake', ({ prompt }) => 'I disagree: see src/a.js:3.\n\nD
 
 An agent is `{ name, kind, model, reply({ prompt, session, cwd, roots, signal }) }`, and `reply` resolves to `{ text, session, model, usage }`. The runner saves `session` and passes it back on the agent's next turn. Pass agents to `runTurn` and `spar` as an object keyed by name; the names must match `sparring.json`.
 
-- `claude` runs `query()` with only reading tools (`Read`, `Grep`, `Glob`, or the `tools` you name), `allowedTools` set to the same list, `permissionMode: 'dontAsk'`, and no settings files unless `settingSources` names them. `options` adds other `query()` options; the read-only ones always win.
+- `claude` runs `query()` with only reading tools (`Read`, `Grep`, `Glob`, or some of them in `tools`), `allowedTools` set to the same list, `permissionMode: 'dontAsk'`, no MCP server (`mcpServers: {}`, `strictMcpConfig: true`), and no settings files unless `settingSources` names them. `options` adds other `query()` options; the read-only ones always win.
 - `codex` starts or resumes a thread with `sandboxMode: 'read-only'`, `approvalPolicy: 'never'`, no network and no web search. A turn whose items include a completed file change is refused. `options` adds other thread options; the read-only ones always win.
-- `command` spawns the program without a shell, writes the prompt to its stdin and takes stdout as the reply. A non-zero exit is an error, with the end of stderr.
+- `command` spawns the program without a shell, in the first workspace folder, writes the prompt to its stdin and takes stdout as the reply. A non-zero exit is an error, with the start and the end of stderr. It runs with your permissions: nothing makes it read-only.
 - `fn` wraps a function: return the text, or `{ text, session, model, usage }`.
 
 ## Functions
@@ -58,8 +60,8 @@ An agent is `{ name, kind, model, reply({ prompt, session, cwd, roots, signal })
 ## What a turn does
 
 1. Reads the topic and its configuration, and refuses when nobody is to be called: an accord, questions for the human, the cap, a host's turn, or messages from someone not in `sparring.json`.
-2. Checks the citations of every message that has no check yet, and saves the checks in `.sparring/checks/`.
+2. Checks the citations of every message that has no check yet (or one made against another workspace), and saves the checks in `.sparring/checks/`.
 3. Builds the prompt: the protocol and the whole topic for an agent without a session, only the new messages for one with a session, the broken citations of those messages (and of the agent's own last one) in both cases.
-4. Calls the agent with its session, in the first workspace folder, with the others as extra folders.
-5. Saves the session, then the reply as the next message: through a temp file, never over an existing one, and only if nobody wrote to the topic meanwhile.
+4. Calls the agent with its session, in the first workspace folder, with the others as extra folders. When the call fails while resuming a session, the session is dropped.
+5. Saves the session, then the reply as the next message: it claims the number, writes through a temp file, never over an existing one, and only if nobody wrote to the topic meanwhile.
 6. Checks the citations of the reply.

@@ -1,6 +1,6 @@
 'use strict';
-// Small shared pieces: the configuration error, atomic writes that never replace a message, and the
-// closest-name suggestion behind every "unknown option" error.
+// Small shared pieces: the configuration error, atomic writes that never replace a message, the
+// closest-name suggestion behind every "unknown option" error, and where fenced code blocks are.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -98,4 +98,35 @@ function refuseUnknownKeys(obj, allowed, where) {
   }
 }
 
-module.exports = { ConfigError, writeAtomic, writeNew, readJson, closest, refuseUnknownKeys };
+// a fence opens with three or more backticks or tildes, indented as deep as a list item needs
+const FENCE = /^\s*(`{3,}|~{3,})/;
+
+/** The fence that opens on `line`, or null. */
+function fenceAt(line) {
+  const m = FENCE.exec(line);
+  return m ? m[1] : null;
+}
+
+/** Whether `line` closes a block opened by `fence`: the same character, at least as many, nothing after. */
+function closes(line, fence) {
+  const m = FENCE.exec(line);
+  return Boolean(m && m[1][0] === fence[0] && m[1].length >= fence.length && !line.trim().slice(m[1].length).trim());
+}
+
+/** For each line, whether it is a fence or inside a fenced code block. A block never closed runs to the end. */
+function fencedLines(lines) {
+  const out = [];
+  let fence = null;
+  for (const line of lines) {
+    if (fence) {
+      out.push(true);
+      if (closes(line, fence)) fence = null;
+      continue;
+    }
+    fence = fenceAt(line);
+    out.push(Boolean(fence));
+  }
+  return out;
+}
+
+module.exports = { ConfigError, writeAtomic, writeNew, readJson, closest, refuseUnknownKeys, fenceAt, closes, fencedLines };

@@ -2,14 +2,15 @@
 // Numbers over a folder of topics: how many reached an accord, how many rounds they took, how many
 // agreed after a single round (the easy agreement the protocol watches for), and how often the human
 // stepped in. A round is a reply from an agent that did not open the topic: in a topic between two
-// agents, the number of times the second one answered. A topic reached an accord when any agent message
-// in it carries the accord marker, even if the topic went on after it (a host reporting what it built,
-// the human reopening it); its state is `accord` only while that message is the last one.
+// agents, the number of times the second one answered. A topic reached an accord when an agent message
+// in it carries an accord that closed it (every agent had spoken since the human last wrote), even if the
+// topic went on after it (a host reporting what it built, the human reopening it); its state is `accord`
+// only while that message is the last one.
 
 const fs = require('node:fs');
 const path = require('node:path');
 const topic = require('./topic');
-const { topicStatus } = require('./runner');
+const { topicStatus, accordStands } = require('./runner');
 const { checkCitations } = require('./citations');
 
 /** The numbers of one topic. */
@@ -18,17 +19,17 @@ function topicNumbers(dir, config, { citations = false } = {}) {
   const agentMessages = status.messages.filter((m) => m.speaker !== config.human);
   const opener = agentMessages.length ? agentMessages[0].speaker : null;
   const rounds = agentMessages.filter((m) => m.speaker !== opener).length;
-  const first = agentMessages.findIndex((m) => m.accord);
-  const roundsToAccord = first < 0 ? null : agentMessages.slice(0, first + 1).filter((m) => m.speaker !== opener).length;
+  const at = status.messages.findIndex((m, i) => accordStands(config, status.messages, i));
+  const roundsToAccord = at < 0 ? null : status.messages.slice(0, at + 1).filter((m) => m.speaker !== config.human && m.speaker !== opener).length;
   const out = {
     topic: path.basename(dir),
     state: status.state,
     messages: status.messages.length,
     rounds,
     human: status.messages.filter((m) => m.speaker === config.human).length,
-    accord: first >= 0,
+    accord: at >= 0,
     roundsToAccord,
-    firstRoundAccord: first >= 0 && roundsToAccord <= 1,
+    firstRoundAccord: at >= 0 && roundsToAccord <= 1,
   };
   if (citations) {
     let checked = 0;

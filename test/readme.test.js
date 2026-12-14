@@ -1,7 +1,7 @@
 'use strict';
 // The README and docs/ held to the code: the example's output, the commands, the configuration keys and
 // the eval counts they show must be what the code does.
-const { tmpDir, write } = require('./helpers');
+const { tmpDir, write, ring, scripted } = require('./helpers');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -94,6 +94,16 @@ test('the eval counts the README and evals/README.md give are the suite\'s', () 
   assert.match(evals, new RegExp(`\\| \`planted\` \\| ${planted} \\|`));
   assert.match(evals, new RegExp(`\\| \`sound\` \\| ${sound} \\|`));
   assert.match(evals, new RegExp(`${planted + sound} cases, three attempts each, for each of the two targets, so ${(planted + sound) * 3 * 2} agent turns`));
+});
+
+test('the library example in docs/library.md runs as written', async () => {
+  const code = read('docs/library.md').match(/## A topic in a script\n\n```js\n([\s\S]*?)```/)[1].replace(/^decide\(.*$/m, '');
+  const r = ring();
+  const agents = { alpha: scripted('alpha', ['Plan: see src/cart.js:7.\nDONE']), beta: scripted('beta', ['Checked src/cart.js:7.\n\nACCORD\nDONE']) };
+  const lib = { ...require('..'), createAgents: () => agents };
+  const decide = new Function('require', 'console', `${code}\nreturn decide;`)((m) => (m === 'ai-sparring' ? lib : require(m)), { log() {} });
+  const result = await decide(path.join(r.ring, 'retry-policy'), 'Decide how checkout retries a busy provider.');
+  assert.deepEqual(result, { turns: 2, why: 'the topic reached an accord; a message from the human reopens it' });
 });
 
 test('the protocol file is shipped with the package', () => {

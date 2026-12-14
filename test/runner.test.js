@@ -91,6 +91,19 @@ test('an accord stops the topic until the human writes again', async () => {
   assert.equal(topicStatus(r.dir, c).next.name, 'alpha');
 });
 
+test('an agent cannot close a topic alone: every agent speaks before an accord stands', async () => {
+  const r = ring({ messages: { '001-dana.md': 'Proposal: round once, at the end. Agree?' } });
+  const c = loadConfig(r.dir);
+  const alpha = scripted('alpha', ['Agreed with the brief.\n\nACCORD\nDONE']);
+  const beta = scripted('beta', ['I checked src/cart.js:7: it rounds once already.\n\nACCORD\nDONE']);
+  const run = await spar(r.dir, { config: c, agents: { alpha, beta } });
+  assert.deepEqual(run.turns.map((t) => t.file), ['002-alpha.md', '003-beta.md'], 'beta was called after alpha signed the brief');
+  assert.equal(run.stop.state, 'accord');
+  const own = ring({ messages: { '001-dana.md': 'Decide the rounding.', '002-alpha.md': 'Proposal: round once.\n\nACCORD\nDONE' } });
+  assert.equal(topicStatus(own.dir, loadConfig(own.dir)).state, 'open', 'an agent that signs its own proposal waits for the other');
+  assert.equal(topicStatus(own.dir, loadConfig(own.dir)).next.name, 'beta');
+});
+
 test('questions for the human stop the runner, unless stopOnQuestions is off', async () => {
   const ask = 'Two ways to go.\n\n## Questions for Dana\n\n1. Which one?\n\nDONE';
   const r = ring({ messages: { '001-alpha.md': OPEN } });
@@ -135,6 +148,33 @@ test('a failing or empty agent writes nothing', async () => {
   assert.deepEqual(fs.readdirSync(r.dir).filter((f) => f.endsWith('.md')), ['001-alpha.md']);
 });
 
+test('a session that fails to resume is dropped, so the next turn starts fresh', async () => {
+  const r = ring({ messages: { '001-alpha.md': OPEN } });
+  const c = loadConfig(r.dir);
+  fs.mkdirSync(path.join(r.dir, '.sparring'), { recursive: true });
+  fs.writeFileSync(path.join(r.dir, '.sparring', 'sessions.json'), JSON.stringify({ beta: 'from-another-machine' }));
+  const beta = scripted('beta', [() => { throw new Error('No conversation found with session ID: from-another-machine'); }, 'Fresh look.\nDONE']);
+  await assert.rejects(runTurn(r.dir, { config: c, agents: { beta } }), /No conversation found.*it was dropped, and the next turn starts a new one/);
+  assert.deepEqual(readSessions(r.dir), {});
+  const res = await runTurn(r.dir, { config: c, agents: { beta } });
+  assert.equal(res.ok, true);
+  assert.equal(beta.calls[1].session, null);
+  assert.match(beta.calls[1].prompt, /## The rules/, 'a fresh session gets the protocol and the whole topic');
+});
+
+test('citations are checked again when the workspace changed', async () => {
+  const r = ring({ messages: { '001-alpha.md': OPEN } });
+  const c = loadConfig(r.dir);
+  const wrong = { ...c, workspace: [path.join(r.root, 'elsewhere')] };
+  fs.mkdirSync(wrong.workspace[0]);
+  await runTurn(r.dir, { config: wrong, agents: { beta: scripted('beta', ['src/cart.js:3 sets it.\nDONE']) } });
+  assert.equal(topicStatus(r.dir, wrong).broken.length, 2, 'both citations are missing from the wrong workspace');
+  assert.equal(topicStatus(r.dir, c).broken.length, 0, 'the right workspace finds them');
+  const alpha = scripted('alpha', ['ok\nDONE']);
+  await runTurn(r.dir, { config: c, agents: { alpha } });
+  assert.doesNotMatch(alpha.calls[0].prompt, /Broken citations/, 'the next prompt is not told of breaks that were the workspace\'s');
+});
+
 test('a reply that loses its number to another writer is kept, not posted, and nothing is overwritten', async () => {
   const r = ring({ messages: { '001-alpha.md': OPEN } });
   const c = loadConfig(r.dir);
@@ -177,7 +217,8 @@ test('status reports rounds, the last message and broken citations', async () =>
   assert.deepEqual(s.next, { name: 'alpha', kind: 'command', round: 1, maxRounds: 6 });
   assert.equal(s.last.file, '003-dana.md');
   assert.equal(s.messages[1].done, false);
-  assert.equal(s.broken.length, 0, 'status reads saved checks only; the posted message had none broken');
+  assert.deepEqual(s.broken.map((b) => b.file), ['001-alpha.md'], 'a message saved by hand is checked too, without writing');
+  assert.equal(fs.existsSync(path.join(r.dir, '.sparring', 'checks', '001-alpha.md.json')), false);
 });
 
 test('two files with one number are an error to fix, not a guess', () => {

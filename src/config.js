@@ -18,8 +18,10 @@ const AGENT_KEYS = {
   command: ['name', 'kind', 'command', 'args', 'model'],
   host: ['name', 'kind', 'model'],
 };
-// tools that can change a file or run one: an agent in a sparring topic reads, it never writes
-const WRITE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash', 'PowerShell'];
+// the only tools a Claude agent may have: they read the workspace, and nothing else
+const READ_TOOLS = ['Read', 'Grep', 'Glob'];
+// tools that change a file, run a program or reach the network, denied by name too, in case settings allow them
+const WRITE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash', 'PowerShell', 'WebFetch', 'WebSearch', 'Agent', 'Task'];
 const DEFAULTS = { human: 'human', language: 'English', maxRounds: 6, stopOnQuestions: true };
 
 const isStringList = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string' && x.trim());
@@ -48,8 +50,8 @@ function checkKind(agent, where) {
   }
   if (agent.tools !== undefined) {
     if (!isStringList(agent.tools)) throw new ConfigError(`${where}: agent "${agent.name}": tools must be a list of tool names`);
-    const writer = agent.tools.find((t) => WRITE_TOOLS.includes(t));
-    if (writer) throw new ConfigError(`${where}: agent "${agent.name}": "${writer}" can change files; agents in a topic only read`);
+    const other = agent.tools.find((t) => !READ_TOOLS.includes(t));
+    if (other) throw new ConfigError(`${where}: agent "${agent.name}": "${other}" is not one of the reading tools (${READ_TOOLS.join(', ')}); agents in a topic only read`);
   }
 }
 
@@ -82,6 +84,8 @@ function readFile(file) {
     const list = typeof raw.workspace === 'string' ? [raw.workspace] : raw.workspace;
     if (!isStringList(list) || !list.length) throw new ConfigError(`${file}: workspace is a folder or a list of folders`);
     out.workspace = list.map((p) => path.resolve(dir, p));
+    const gone = out.workspace.find((p) => !fs.existsSync(p) || !fs.statSync(p).isDirectory());
+    if (gone) throw new ConfigError(`${file}: the workspace folder ${gone} does not exist`);
   }
   if (raw.markers !== undefined) {
     if (!raw.markers || typeof raw.markers !== 'object' || Array.isArray(raw.markers)) throw new ConfigError(`${file}: markers must be an object`);
@@ -172,4 +176,4 @@ function template() {
   };
 }
 
-module.exports = { CONFIG_FILE, KINDS, WRITE_TOOLS, loadConfig, template, humanLabel };
+module.exports = { CONFIG_FILE, KINDS, READ_TOOLS, WRITE_TOOLS, loadConfig, template, humanLabel };

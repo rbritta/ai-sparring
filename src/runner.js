@@ -30,9 +30,31 @@ function roundsSinceHuman(config, messages, name) {
 }
 
 /**
+ * Whether the accord in `messages[i]` closes the topic: it is an agent's, and every agent has spoken since
+ * the human last wrote. An agent cannot close a topic alone, by accepting the human's brief or its own
+ * proposal before anyone else has read it.
+ */
+function accordStands(config, messages, i) {
+  const m = messages[i];
+  if (!m || !m.accord || m.speaker === config.human) return false;
+  const spoke = new Set();
+  for (let j = i; j >= 0 && messages[j].speaker !== config.human; j--) spoke.add(messages[j].speaker);
+  return config.agents.every((a) => spoke.has(a.name));
+}
+
+const sameWorkspace = (check, config) => Array.isArray(check.workspace) && check.workspace.join('\n') === config.workspace.join('\n');
+
+/** The saved check of a message, or none when there is none yet or it was made against another workspace. */
+function savedCheck(dir, config, file) {
+  const check = topic.readCheck(dir, file);
+  return check && sameWorkspace(check, config) ? check : null;
+}
+
+/**
  * Where the topic stands. `state` is `empty`, `open` (an agent's turn), `accord` (the last message
- * accepts the proposal), `questions` (the last message asks the human, and `stopOnQuestions` is on) or
- * `capped` (the next agent used its rounds since the human last wrote).
+ * accepts the proposal, and every agent has spoken since the human last wrote), `questions` (the last
+ * message asks the human, and `stopOnQuestions` is on) or `capped` (the next agent used its rounds since
+ * the human last wrote). It writes nothing: a message without a saved check is checked here and not saved.
  */
 function topicStatus(dir, config) {
   const messages = topic.readMessages(dir, config);
@@ -44,14 +66,14 @@ function topicStatus(dir, config) {
   const byAgent = last && last.speaker !== config.human;
   let state = 'open';
   if (!messages.length) state = 'empty';
-  else if (byAgent && last.accord) state = 'accord';
+  else if (byAgent && accordStands(config, messages, messages.length - 1)) state = 'accord';
   else if (byAgent && last.questions && config.stopOnQuestions) state = 'questions';
   else if (used >= config.maxRounds) state = 'capped';
   const rounds = Object.fromEntries(config.agents.map((a) => [a.name, messages.filter((m) => m.speaker === a.name).length]));
   const broken = [];
   for (const m of messages) {
-    const check = topic.readCheck(dir, m.file);
-    if (check && check.broken.length) broken.push({ file: m.file, broken: check.broken });
+    const check = savedCheck(dir, config, m.file) || checkCitations(m.text, config.workspace);
+    if (check.broken.length) broken.push({ file: m.file, broken: check.broken });
   }
   return {
     dir,
@@ -65,14 +87,17 @@ function topicStatus(dir, config) {
   };
 }
 
-/** Checks the citations of every message that has no check yet, and returns all checks by file. */
+/**
+ * Checks the citations of every message that has no check yet (or one made against another workspace),
+ * saves them, and returns all checks by file.
+ */
 function checkAll(dir, config, messages) {
   const checks = {};
   for (const m of messages) {
-    let check = topic.readCheck(dir, m.file);
+    let check = savedCheck(dir, config, m.file);
     if (!check) {
       const r = checkCitations(m.text, config.workspace);
-      check = { file: m.file, checked: r.checked, broken: r.broken, unverified: r.unverified, at: new Date().toISOString() };
+      check = { file: m.file, checked: r.checked, broken: r.broken, unverified: r.unverified, workspace: config.workspace, at: new Date().toISOString() };
       topic.saveCheck(dir, m.file, check);
     }
     checks[m.file] = check;
@@ -118,7 +143,18 @@ async function runTurn(dir, { config, agents, agent: wanted, signal } = {}) {
   const prompt = buildPrompt({ config, dir, agent: next, messages, fresh: !session, checks, number, round: status.next.round });
 
   const started = Date.now();
-  const reply = await impl.reply({ prompt, session, cwd: config.workspace[0], roots: config.workspace, signal });
+  let reply;
+  try {
+    reply = await impl.reply({ prompt, session, cwd: config.workspace[0], roots: config.workspace, signal });
+  } catch (err) {
+    // a session that cannot be resumed (another machine, an expired one) would fail every turn: drop it,
+    // so the next turn starts fresh with the whole topic
+    if (session && !(signal && signal.aborted)) {
+      topic.saveSession(dir, next.name, null);
+      if (err instanceof Error) err.message += ` (${next.name} was resuming a session; it was dropped, and the next turn starts a new one)`;
+    }
+    throw err;
+  }
   const ms = Date.now() - started;
   const text = reply && typeof reply.text === 'string' ? reply.text.trim() : '';
   if (reply && reply.session) topic.saveSession(dir, next.name, reply.session);
@@ -195,4 +231,4 @@ function post(dir, { config, as, text } = {}) {
   return { ok: true, file: saved.file, path: saved.path, done: message.done, accord: message.accord, citations: check.checked, broken: check.broken };
 }
 
-module.exports = { nextAgent, roundsSinceHuman, topicStatus, runTurn, spar, post, checkAll };
+module.exports = { nextAgent, roundsSinceHuman, accordStands, topicStatus, runTurn, spar, post, checkAll };

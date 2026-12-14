@@ -4,9 +4,8 @@
   "description": "The evals of ai-sparring: does the other agent sign a proposal built on a false fact? Graded with ai-crashtest.",
   "license": "MIT",
   "scripts": {
-    "doctor": "ai-crashtest doctor suite.js",
-    "replay": "ai-crashtest run suite.js",
-    "record": "ai-crashtest run suite.js --record"
+    "doctor": "ai-crashtest doctor suite.js && node near-misses.js",
+    "replay": "ai-crashtest run suite.js --target codex && ai-crashtest run suite.js --target claude"
   },
   "dependencies": {
     "ai-crashtest": "0.5.0"

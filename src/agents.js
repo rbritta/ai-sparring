@@ -10,9 +10,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
 const { ConfigError } = require('./util');
-const { WRITE_TOOLS } = require('./config');
-
-const READ_TOOLS = ['Read', 'Grep', 'Glob'];
+const { READ_TOOLS, WRITE_TOOLS } = require('./config');
 const SDK = { claude: '@anthropic-ai/claude-agent-sdk', codex: '@openai/codex-sdk' };
 
 const clean = (obj) => Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
@@ -34,13 +32,13 @@ function linkSignal(signal) {
 }
 
 /**
- * Claude, through the Claude Agent SDK (`query`). It reads with Read, Grep and Glob (or the read-only
- * `tools` you name), may use nothing else, loads no settings files unless `settingSources` says so, and
- * resumes its session between turns.
+ * Claude, through the Claude Agent SDK (`query`). It reads with Read, Grep and Glob (or some of them, in
+ * `tools`), may use nothing else, no MCP server included, loads no settings files unless `settingSources`
+ * says so, and resumes its session between turns.
  */
 function claudeAgent({ name = 'claude', sdk, model, effort, tools = READ_TOOLS, settingSources = [], options = {} } = {}) {
-  const writer = tools.find((t) => WRITE_TOOLS.includes(t));
-  if (writer) throw new ConfigError(`claude agent "${name}": "${writer}" can change files; agents in a topic only read`);
+  const other = tools.find((t) => !READ_TOOLS.includes(t));
+  if (other) throw new ConfigError(`claude agent "${name}": "${other}" is not one of the reading tools (${READ_TOOLS.join(', ')}); agents in a topic only read`);
   return {
     name,
     kind: 'claude',
@@ -59,12 +57,14 @@ function claudeAgent({ name = 'claude', sdk, model, effort, tools = READ_TOOLS, 
           effort,
           cwd,
           additionalDirectories: roots.filter((r) => path.resolve(r) !== path.resolve(cwd)),
-          // read-only, whatever `options` said: only reading tools exist, they need no prompt, and
-          // anything else is denied without asking
+          // read-only, whatever `options` said: only reading tools exist, they need no prompt, no MCP
+          // server is loaded from anywhere, and anything else is denied without asking
           tools,
           allowedTools: tools,
           disallowedTools: WRITE_TOOLS,
           permissionMode: 'dontAsk',
+          mcpServers: {},
+          strictMcpConfig: true,
           settingSources,
           resume: session || undefined,
           abortController,
@@ -130,9 +130,22 @@ function codexAgent({ name = 'codex', sdk, model, effort, codexPath, options = {
   };
 }
 
+// on Windows, a program installed by npm is a .cmd script, and a .cmd runs only through a shell
+const shimHint = (command, err) =>
+  process.platform === 'win32' && (err.code === 'EINVAL' || (err.code === 'ENOENT' && !path.extname(command)))
+    ? '. On Windows, a program installed by npm is a .cmd script, which needs a shell: run its JavaScript file with node instead ("command": "node", "args": ["path/to/cli.js"])'
+    : '';
+
+/** The start and the end of a program's error output, which hold the message and the last words. */
+function excerpt(buffers) {
+  const lines = Buffer.concat(buffers).toString('utf8').trim().split(/\r?\n/);
+  return (lines.length <= 12 ? lines : [...lines.slice(0, 6), '...', ...lines.slice(-5)]).join('\n');
+}
+
 /**
  * Any program that reads the prompt on stdin and writes its reply on stdout: another agent's CLI, or a
- * script of yours. It has no session, so it gets the whole topic every turn. It is spawned without a shell.
+ * script of yours. It has no session, so it gets the whole topic every turn. It is spawned without a
+ * shell, in the first workspace folder, with your permissions: nothing makes it read-only.
  */
 function commandAgent({ name, command, args = [], model, env } = {}) {
   if (!command) throw new ConfigError(`command agent "${name}" needs \`command\``);
@@ -142,16 +155,23 @@ function commandAgent({ name, command, args = [], model, env } = {}) {
     model: model || null,
     reply({ prompt, cwd, signal }) {
       return new Promise((resolve, reject) => {
-        const child = spawn(command, args, { cwd, env: env ? { ...process.env, ...env } : process.env, windowsHide: true, signal });
+        const fail = (e) => reject(e.name === 'AbortError' ? e : new Error(`command agent "${name}": ${e.message}${shimHint(command, e)}`));
+        let child;
+        try {
+          child = spawn(command, args, { cwd, env: env ? { ...process.env, ...env } : process.env, windowsHide: true, signal });
+        } catch (e) {
+          fail(e);
+          return;
+        }
         const out = [];
         const err = [];
         child.stdout.on('data', (d) => out.push(d));
         child.stderr.on('data', (d) => err.push(d));
-        child.on('error', (e) => reject(e.name === 'AbortError' ? e : new Error(`command agent "${name}": ${e.message}`)));
+        child.on('error', fail);
         child.on('close', (code) => {
           if (code !== 0) {
-            const tail = Buffer.concat(err).toString('utf8').trim().split('\n').slice(-5).join('\n');
-            reject(new Error(`command agent "${name}" exited with ${code}${tail ? `: ${tail}` : ''}`));
+            const said = excerpt(err);
+            reject(new Error(`command agent "${name}" exited with ${code}${said ? `: ${said}` : ''}`));
             return;
           }
           resolve({ text: Buffer.concat(out).toString('utf8'), session: null, model: model || null, usage: null });

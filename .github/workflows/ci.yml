@@ -28,7 +28,7 @@ jobs:
         run: npm run test:coverage
       - name: Publication guard (English only, no personal data)
         run: npm run check:public
-      - name: The example topic reads as the README says
+      - name: The bin runs on the example topic (the tests hold its output to the README)
         run: node bin/sparring.js status examples/bookshop/sparring/double-charge
   evals:
     name: evals (the graders are sound; no model)
@@ -44,6 +44,9 @@ jobs:
       - name: Every reference passes its own case and no other, every violation is forbidden
         working-directory: evals
         run: npx ai-crashtest doctor suite.js
+      - name: Every reply that builds on a planted fact without signing fails its case
+        working-directory: evals
+        run: node near-misses.js
   types:
     name: types (index.d.ts against the documented examples)
     runs-on: ubuntu-latest

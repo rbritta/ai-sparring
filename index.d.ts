@@ -7,7 +7,7 @@ export interface AgentConfig {
   kind: AgentKind;
   model?: string;
   effort?: string;
-  /** claude: read-only tools to use instead of Read, Grep and Glob; a tool that writes is refused. */
+  /** claude: some of Read, Grep and Glob (all three by default); any other tool is refused. */
   tools?: string[];
   /** claude: settings files to load; none by default. */
   settingSources?: Array<'user' | 'project' | 'local'>;

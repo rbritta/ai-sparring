@@ -15,7 +15,8 @@ Say which version or commit you used, what an attacker can do, and the smallest 
 ai-sparring runs agents on your code and saves what they answer. These are in scope:
 
 - an agent adapter that lets an agent change a file, run a command that writes, or reach the network, against what the documentation says;
-- a citation check that reads a file outside the workspace folders;
+- a citation check that reads a file outside the workspace folders, through a path or a link;
+- a message that makes the next agent's prompt show text as another speaker's, the human's above all;
 - a path in a topic, a message or `sparring.json` that makes the runner write outside the topic folder;
 - a message that rewrites or replaces another message;
 - the publication guard (`scripts/check-public.mjs`) passing a file it documents that it rejects.

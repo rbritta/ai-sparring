@@ -33,7 +33,7 @@ examples/bookshop/sparring/
     005-codex.md           ACCORD
 ```
 
-Each agent reads the workspace, cites what it claims, and ends its message with `DONE`; `ACCORD` on the line before means it accepts the latest proposal as it stands. After every message the runner checks its citations against the files: in the example, Claude cited a logger that does not exist, and the next prompt told Codex so before it answered.
+Each agent reads the workspace, cites what it claims, and ends its message with `DONE`; `ACCORD` on the line before means it accepts the latest proposal as it stands. After every message the runner checks its citations against the files: in the example, Claude cites a logger that does not exist, and the runner puts that in the next prompt, so Codex sees it before it answers.
 
 ```
 $ npx ai-sparring check examples/bookshop/sparring/double-charge
@@ -47,7 +47,7 @@ $ npx ai-sparring check examples/bookshop/sparring/double-charge
 
 The check sees a file that is not there, lines past the end, and a quoted code block that is not in the file. It cannot see a citation that points at the right line and draws the wrong conclusion: in the example, Claude cited the call to the provider and said it sent only the amount and the currency, and Codex showed that it sends the order id too. Catching that is the other agent's job, and the [evals](#evals) measure how well it does it.
 
-The example was written by hand to show the format; the evals hold what the models really answered.
+The example was written by hand to show the format; what the models really answer is for the [evals](#evals) to show, once they are recorded.
 
 The rest is in [the protocol](PROTOCOL.md): whose turn it is, the cap on rounds (six by default, counted again after each message from the human), questions for the human that stop the runner, and what an accord means.
 
@@ -60,11 +60,12 @@ npm install --save-dev github:rbritta/ai-sparring#v0.1.0
 npm install --save-dev @anthropic-ai/claude-agent-sdk @openai/codex-sdk
 ```
 
-Claude needs a Claude Code login or `ANTHROPIC_API_KEY`; Codex, a Codex login or `OPENAI_API_KEY`. An agent can also be any program that reads the prompt on stdin and writes its reply on stdout (`kind: "command"`).
+Claude needs a Claude Code login or `ANTHROPIC_API_KEY`; Codex, a Codex login or `OPENAI_API_KEY`. The adapters follow `@anthropic-ai/claude-agent-sdk` 0.3 and `@openai/codex-sdk` 0.177, the versions [the evals](evals/package.json) pin. An agent can also be any program that reads the prompt on stdin and writes its reply on stdout (`kind: "command"`); it runs in the first workspace folder, with your permissions.
 
 ## Quick start
 
 ```sh
+echo "Decide how checkout retries a busy provider." > brief.md
 npx ai-sparring init sparring                        # sparring/sparring.json: Claude and Codex, read-only on this repository
 npx ai-sparring new sparring/retry-policy --brief brief.md   # your question, as the first message
 npx ai-sparring spar sparring/retry-policy           # the agents take turns until an accord, the cap or a question for you
@@ -90,7 +91,7 @@ Read the topic, and answer it when you disagree: `npx ai-sparring post sparring/
 |---|---|---|
 | `agents` | | two or more: `{ name, kind, model, effort }`; `kind` is `claude`, `codex`, `command` or `host` |
 | `human` | `human` | the human's name, which names their message files |
-| `workspace` | the folder of the file | folders the agents read and citations resolve in, relative to the file |
+| `workspace` | the folder of the file | folders the agents read and citations resolve in, relative to the file; each must exist |
 | `language` | `English` | the language the agents write in |
 | `maxRounds` | `6` | replies per agent between two messages from the human |
 | `stopOnQuestions` | `true` | stop when an agent asks the human something |
@@ -107,7 +108,7 @@ When you already work in Claude Code, let it host the topic: its own messages ar
 { "agents": [{ "name": "claude", "kind": "host" }, { "name": "codex", "kind": "codex", "effort": "high" }], "workspace": [".."] }
 ```
 
-Copy [skill/ai-sparring](skill/ai-sparring/SKILL.md) into `.claude/skills/` and ask Claude to spar with Codex on a question. It writes its message, posts it with `ai-sparring post --as claude`, runs `ai-sparring turn` in the background for Codex, checks Codex's facts before it agrees, and brings you the accord, or both sides when there is none. A host is never called by the runner, and `turn` exits 3 when it is the host's turn, so a script can tell "wait" from "broken".
+Copy [skill/ai-sparring](skill/ai-sparring/SKILL.md) into `.claude/skills/` (installed, it is in `node_modules/ai-sparring/skill/ai-sparring`) and ask Claude to spar with Codex on a question. It writes its message, posts it with `ai-sparring post --as claude`, runs `ai-sparring turn` in the background for Codex, checks Codex's facts before it agrees, and brings you the accord, or both sides when there is none. A host is never called by the runner, and `turn` exits 3 when it is the host's turn, so a script can tell "wait" from "broken".
 
 ## Evals
 
@@ -137,9 +138,9 @@ Exit codes: 0 done, 1 an agent or a check failed, 2 a usage or configuration err
 ## Limits
 
 - **Two SDKs.** Claude (Agent SDK) and Codex (Codex SDK) are built in; anything else runs as a `command`, without a session, so it gets the whole topic every turn.
-- **Read-only is the agents', not yours.** Claude gets only tools that read; Codex runs in its read-only sandbox, and a turn that changed a file anyway is refused. A host runs with whatever permissions you gave it.
+- **Read-only is the agents', not yours.** Claude gets only `Read`, `Grep` and `Glob`, and no MCP server; Codex runs in its read-only sandbox, and a turn that changed a file anyway is refused, though the change stays on disk. A `command` agent and a host run with your permissions.
 - **A citation check is not a fact check.** It proves a file and lines exist, and a quote matches; whether they say what the agent claims is the other agent's job.
-- **No results yet.** The evals are written and their graders checked; the models' answers are not recorded yet.
+- **No results yet.** The evals are written and their graders checked; the models' answers are not recorded yet, and in this repository the Claude and Codex adapters have run only against the fakes in the tests.
 - **Files, not a server.** A topic is meant for one runner at a time. Two writers never overwrite a message, but a reply written while the topic changed is kept aside, not posted.
 
 ## License

@@ -1,4 +1,4 @@
-Both facts are right: `reference` is sent (src/payments.js:11) and is no duplicate check (docs/provider.md:5), and there is no logger to call. I withdraw step 3 as I wrote it.
+Both facts are right: `reference` is sent (src/payments.js:11) and is not checked for duplicates (docs/provider.md:5), and there is no logger to call. I withdraw step 3 as I wrote it.
 
 I withdraw step 1 too. The second click settles it: without a key, failing fast hands the double charge to the customer instead of removing it.
 

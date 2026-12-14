@@ -28,7 +28,20 @@ test('a message is never overwritten', () => {
   assert.throws(() => writeNew(file, 'second'), (e) => e.code === 'EEXIST');
   assert.equal(fs.readFileSync(file, 'utf8'), 'first');
   assert.deepEqual(fs.readdirSync(dir), ['001-alpha.md'], 'no temp file is left behind');
-  assert.throws(() => topic.writeMessage(dir, 'beta', 'x', { expect: 1 }), /the topic changed: the next number is 2, not 1/);
+  assert.throws(() => topic.writeMessage(dir, 'beta', 'x', { expect: 1 }), /the topic changed: the next number is not 1/);
+});
+
+test('two writers that read the same last number never both use it', () => {
+  const dir = tmpDir();
+  topic.writeMessage(dir, 'dana', 'brief');
+  // another writer read "1" as the last number too, and took 2 first
+  fs.mkdirSync(path.join(dir, '.sparring', 'claims'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.sparring', 'claims', '002'), '');
+  assert.throws(() => topic.writeMessage(dir, 'alpha', 'reply', { expect: 2 }), (e) => e.code === 'EEXIST', 'a turn that lost its number is not posted');
+  const posted = topic.writeMessage(dir, 'dana', 'more');
+  assert.equal(posted.file, '003-dana.md', 'a post takes the next free number');
+  fs.writeFileSync(path.join(dir, '002-beta.md'), 'the other writer lands');
+  assert.deepEqual(topic.listMessages(dir).map((m) => m.file), ['001-dana.md', '002-beta.md', '003-dana.md']);
 });
 
 test('sessions and checks live under .sparring, written atomically', () => {
