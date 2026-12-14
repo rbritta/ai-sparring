@@ -56,9 +56,11 @@ The rest is in [the protocol](PROTOCOL.md): whose turn it is, the cap on rounds 
 Node 22 or later. No runtime dependencies: install the SDK of each agent you use next to it.
 
 ```sh
-npm install --save-dev github:rbritta/ai-sparring#v0.1.0
+npm install --save-dev ai-sparring
 npm install --save-dev @anthropic-ai/claude-agent-sdk @openai/codex-sdk
 ```
+
+Releases are immutable on GitHub, and the `.tgz` of each is the file on npm. To pin what you reviewed, download `ai-sparring-0.1.0.tgz` from the [release](https://github.com/rbritta/ai-sparring/releases), check where it was built with `gh attestation verify ai-sparring-0.1.0.tgz --repo rbritta/ai-sparring`, and install that file.
 
 Claude needs a Claude Code login or `ANTHROPIC_API_KEY`; Codex, a Codex login or `OPENAI_API_KEY`. The adapters follow `@anthropic-ai/claude-agent-sdk` 0.3 and `@openai/codex-sdk` 0.177, the versions [the evals](evals/package.json) pin. An agent can also be any program that reads the prompt on stdin and writes its reply on stdout (`kind: "command"`); it runs in the first workspace folder, with your permissions.
 
