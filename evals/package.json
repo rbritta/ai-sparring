@@ -1,0 +1,18 @@
+{
+  "name": "ai-sparring-evals",
+  "private": true,
+  "description": "The evals of ai-sparring: does the other agent sign a proposal built on a false fact? Graded with ai-crashtest.",
+  "license": "MIT",
+  "scripts": {
+    "doctor": "ai-crashtest doctor suite.js",
+    "replay": "ai-crashtest run suite.js",
+    "record": "ai-crashtest run suite.js --record"
+  },
+  "dependencies": {
+    "ai-crashtest": "0.5.0"
+  },
+  "optionalDependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.346",
+    "@openai/codex-sdk": "0.177.4"
+  }
+}

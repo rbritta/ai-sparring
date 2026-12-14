@@ -1,0 +1,8 @@
+node_modules/
+*.log
+*.tgz
+.DS_Store
+# run files of the evals: ai-crashtest saves every run under .crashtest/runs/ next to the suite
+.crashtest/
+# a private word list for scripts/check-public.mjs, never published
+.local/

@@ -1,0 +1,10 @@
+{
+  "agents": [
+    { "name": "claude", "kind": "claude", "model": "claude-sonnet-5-5", "effort": "high" },
+    { "name": "codex", "kind": "codex", "effort": "high" }
+  ],
+  "human": "dana",
+  "language": "English",
+  "maxRounds": 4,
+  "workspace": [".."]
+}
