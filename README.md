@@ -53,7 +53,7 @@ The rest is in [the protocol](PROTOCOL.md): whose turn it is, the cap on rounds 
 
 ## Install
 
-Node 22 or later. No runtime dependencies: install the SDK of each agent you use next to it.
+Node 22 or later. No runtime dependencies: install the SDK of each agent you use next to it. ai-crashtest is not one either: only the [evals](#evals) use it, from their own folder in this repository.
 
 ```sh
 npm install --save-dev ai-sparring
