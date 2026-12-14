@@ -15,7 +15,8 @@ const { checkCitations } = require('./citations');
 
 /** The numbers of one topic. */
 function topicNumbers(dir, config, { citations = false } = {}) {
-  const status = topicStatus(dir, config);
+  // the counts need no citation check; --citations runs its own
+  const status = topicStatus(dir, config, { check: false });
   const agentMessages = status.messages.filter((m) => m.speaker !== config.human);
   const opener = agentMessages.length ? agentMessages[0].speaker : null;
   const rounds = agentMessages.filter((m) => m.speaker !== opener).length;

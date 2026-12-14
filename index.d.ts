@@ -158,7 +158,8 @@ export interface Status {
   broken: Array<{ file: string; broken: Citation[] }>;
 }
 
-export function topicStatus(dir: string, config: Config): Status;
+/** With `check: false`, only the saved checks are reported, and no file of the workspace is read. */
+export function topicStatus(dir: string, config: Config, options?: { check?: boolean }): Status;
 export function nextAgent(config: Config, messages: Array<{ speaker: string }>): AgentConfig;
 
 export interface TurnDone {

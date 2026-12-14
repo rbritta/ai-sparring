@@ -219,6 +219,7 @@ test('status reports rounds, the last message and broken citations', async () =>
   assert.equal(s.messages[1].done, false);
   assert.deepEqual(s.broken.map((b) => b.file), ['001-alpha.md'], 'a message saved by hand is checked too, without writing');
   assert.equal(fs.existsSync(path.join(r.dir, '.sparring', 'checks', '001-alpha.md.json')), false);
+  assert.equal(topicStatus(r.dir, c, { check: false }).broken.length, 0, 'without check, only saved checks: what stats uses');
 });
 
 test('two files with one number are an error to fix, not a guess', () => {

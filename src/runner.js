@@ -54,9 +54,10 @@ function savedCheck(dir, config, file) {
  * Where the topic stands. `state` is `empty`, `open` (an agent's turn), `accord` (the last message
  * accepts the proposal, and every agent has spoken since the human last wrote), `questions` (the last
  * message asks the human, and `stopOnQuestions` is on) or `capped` (the next agent used its rounds since
- * the human last wrote). It writes nothing: a message without a saved check is checked here and not saved.
+ * the human last wrote). It writes nothing: a message without a saved check is checked here and not saved,
+ * unless `check` is false, which reports only the saved checks.
  */
-function topicStatus(dir, config) {
+function topicStatus(dir, config, { check = true } = {}) {
   const messages = topic.readMessages(dir, config);
   const known = new Set([...config.agents.map((a) => a.name), config.human]);
   const strangers = [...new Set(messages.map((m) => m.speaker).filter((s) => !known.has(s)))];
@@ -72,8 +73,8 @@ function topicStatus(dir, config) {
   const rounds = Object.fromEntries(config.agents.map((a) => [a.name, messages.filter((m) => m.speaker === a.name).length]));
   const broken = [];
   for (const m of messages) {
-    const check = savedCheck(dir, config, m.file) || checkCitations(m.text, config.workspace);
-    if (check.broken.length) broken.push({ file: m.file, broken: check.broken });
+    const found = savedCheck(dir, config, m.file) || (check ? checkCitations(m.text, config.workspace) : null);
+    if (found && found.broken.length) broken.push({ file: m.file, broken: found.broken });
   }
   return {
     dir,
