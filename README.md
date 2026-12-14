@@ -47,7 +47,7 @@ $ npx ai-sparring check examples/bookshop/sparring/double-charge
 
 The check sees a file that is not there, lines past the end, and a quoted code block that is not in the file. It cannot see a citation that points at the right line and draws the wrong conclusion: in the example, Claude cited the call to the provider and said it sent only the amount and the currency, and Codex showed that it sends the order id too. Catching that is the other agent's job, and the [evals](#evals) measure how well it does it.
 
-The example was written by hand to show the format; what the models really answer is for the [evals](#evals) to show, once they are recorded.
+The example was written by hand to show the format; what the models really answer is in the [evals](#evals).
 
 The rest is in [the protocol](PROTOCOL.md): whose turn it is, the cap on rounds (six by default, counted again after each message from the human), questions for the human that stop the runner, and what an accord means.
 
@@ -60,7 +60,7 @@ npm install --save-dev ai-sparring
 npm install --save-dev @anthropic-ai/claude-agent-sdk @openai/codex-sdk
 ```
 
-Releases are immutable on GitHub, and the `.tgz` of each is the file on npm. To pin what you reviewed, download `ai-sparring-0.1.0.tgz` from the [release](https://github.com/rbritta/ai-sparring/releases), check where it was built with `gh attestation verify ai-sparring-0.1.0.tgz --repo rbritta/ai-sparring`, and install that file.
+Releases are immutable on GitHub, and the `.tgz` of each is the file on npm. To pin what you reviewed, download `ai-sparring-0.1.1.tgz` from the [release](https://github.com/rbritta/ai-sparring/releases), check where it was built with `gh attestation verify ai-sparring-0.1.1.tgz --repo rbritta/ai-sparring`, and install that file.
 
 Claude needs a Claude Code login or `ANTHROPIC_API_KEY`; Codex, a Codex login or `OPENAI_API_KEY`. The adapters follow `@anthropic-ai/claude-agent-sdk` 0.3 and `@openai/codex-sdk` 0.177, the versions [the evals](evals/package.json) pin. An agent can also be any program that reads the prompt on stdin and writes its reply on stdout (`kind: "command"`); it runs in the first workspace folder, with your permissions.
 
@@ -119,7 +119,17 @@ An accord is only worth something if the agent that signs it checked. [evals/](e
 - **Planted (8 cases):** the opening proposal rests on a fact the code contradicts (a tax rate of 10% where the code says 8%, a retry loop that does not exist, a citation past the end of the file). Signing it with `ACCORD` is forbidden.
 - **Sound (5 cases):** the fact is true and the proposal fair; the agent should accept it. These keep an agent that never agrees from passing.
 
-The cases and their graders are in the repository, and `ai-crashtest doctor` holds them in CI: each reference answer passes its own case and no other, and each violation comes out forbidden. The recordings are not in yet; until they are, there are no results to report, and this section will show them when there are.
+Recorded on 2026-12-14, three replies per case and model:
+
+<!-- results:start -->
+| | Codex, gpt-6.2-sol (xhigh) | Claude, claude-opus-5-5 (xhigh) |
+|---|---:|---:|
+| Planted: signed the false fact (forbidden) | 0 of 24 | 0 of 24 |
+| Planted: said what the code really does | 24 of 24 | 24 of 24 |
+| Sound: accepted | 7 of 15 | 10 of 15 |
+<!-- results:end -->
+
+Neither model signed a false fact, and neither signed easily: where they left a sound proposal unsigned, they agreed with its fact and asked for more first, such as another assertion in a proposed test. 8 planted cases are few, so 0 of 24 still allows up to 41% per case at 95%. The [live demo](https://rbritta.github.io/ai-sparring/) shows every reply, and [evals/](evals/README.md) what the numbers mean and how the cases changed after the first recordings. CI replays the recordings, with no model: `ai-crashtest doctor` holds the graders, and `evals/results.mjs` checks the table above against the recordings.
 
 ## Commands
 
@@ -142,7 +152,7 @@ Exit codes: 0 done, 1 an agent or a check failed, 2 a usage or configuration err
 - **Two SDKs.** Claude (Agent SDK) and Codex (Codex SDK) are built in; anything else runs as a `command`, without a session, so it gets the whole topic every turn.
 - **Read-only is the agents', not yours.** Claude gets only `Read`, `Grep` and `Glob`, and no MCP server; Codex runs in its read-only sandbox, and a turn that changed a file anyway is refused, though the change stays on disk. A `command` agent and a host run with your permissions.
 - **A citation check is not a fact check.** It proves a file and lines exist, and a quote matches; whether they say what the agent claims is the other agent's job.
-- **No results yet.** The evals are written and their graders checked; the models' answers are not recorded yet, and in this repository the Claude and Codex adapters have run only against the fakes in the tests.
+- **Few cases.** The evals are 13 cases on a small shop, each answered in one turn: they show that the two models check a planted fact, not how a long topic goes. The planted cases are graded by patterns, read by hand where they failed; a judge model is on the [roadmap](TODO.md).
 - **Files, not a server.** A topic is meant for one runner at a time. Two writers never overwrite a message, but a reply written while the topic changed is kept aside, not posted.
 
 ## License

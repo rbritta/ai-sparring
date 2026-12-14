@@ -2,8 +2,7 @@
 
 What is planned, roughly in order. Open an issue to discuss any of it, or to propose something else.
 
-- **Record the evals.** Both targets, three attempts per case; publish the forbidden rate on planted facts and the acceptance rate on sound proposals, per model, in the README.
-- **A live demo.** Once the evals are recorded: their report, replayed from the recordings, and the example topic with each citation marked as the runner checked it, on GitHub Pages.
+- **The example topic in the demo.** The live demo shows the evals; add the example topic, with each citation marked as the runner checked it.
 - **An MCP server.** Open a topic, post, run a turn and read the status as MCP tools, so any MCP client can host a topic, not only Claude Code with the skill.
 - **A summary when capped.** Today a capped topic shows each side's last message; a short, cited summary of both positions for the human to decide on.
 - **More planted facts.** Cases across more than one file, facts about tests and configuration, and a planted fact in the second message instead of the first.

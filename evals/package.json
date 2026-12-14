@@ -5,10 +5,11 @@
   "license": "MIT",
   "scripts": {
     "doctor": "ai-crashtest doctor suite.js && node near-misses.js",
-    "replay": "ai-crashtest run suite.js --target codex && ai-crashtest run suite.js --target claude"
+    "replay": "ai-crashtest run suite.js --target codex && ai-crashtest run suite.js --target claude",
+    "results": "node results.mjs"
   },
   "dependencies": {
-    "ai-crashtest": "0.5.0"
+    "ai-crashtest": "0.5.1"
   },
   "optionalDependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.346",

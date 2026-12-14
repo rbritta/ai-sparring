@@ -47,6 +47,9 @@ jobs:
       - name: Every reply that builds on a planted fact without signing fails its case
         working-directory: evals
         run: node near-misses.js
+      - name: The results in both README files are the recordings', replayed
+        working-directory: evals
+        run: node results.mjs --check
   types:
     name: types (index.d.ts against the documented examples)
     runs-on: ubuntu-latest

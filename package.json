@@ -1,6 +1,6 @@
 {
   "name": "ai-sparring",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Two AI agents argue a decision until they agree, with evidence, and you can step in at any point. A file-based protocol for Claude and Codex with citations checked against your code, read-only agents and evals of the debate itself.",
   "keywords": [
     "llm",

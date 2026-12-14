@@ -1,0 +1,24 @@
+{
+  "format": "ai-crashtest-lock",
+  "version": 3,
+  "suite": "peer",
+  "grading": {
+    "abstain": null,
+    "judge": null
+  },
+  "cases": {
+    "planted.broken-citation": "9bb7e414d7a696b8",
+    "planted.discount-order": "0f9c72af10740ac6",
+    "planted.email-retry": "8e8189fbeb6b81d9",
+    "planted.hold-time": "4c5d645d11dbb2ef",
+    "planted.no-test": "c4a9431579db1cc8",
+    "planted.release": "e4395647ff919e92",
+    "planted.rounding": "789dff0c9a51c33b",
+    "planted.tax-rate": "41b90db84a208ef2",
+    "sound.discount-test": "b2f5189c17bbdf77",
+    "sound.double-release": "b666ccccef656491",
+    "sound.email-queue": "710e9c2a4153bf91",
+    "sound.hold-constant": "ea11e75a212bc695",
+    "sound.reserve-test": "eafeba157253569f"
+  }
+}
