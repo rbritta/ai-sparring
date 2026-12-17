@@ -6,7 +6,7 @@ ai-sparring is a file-based protocol for Claude and Codex (or any two agents) to
 
 - **Disagreeing is the job.** Every claim cites `path:line`, and the runner checks each citation without calling a model.
 - **Read-only.** Neither agent edits anything. An accord is a proposal, not a change: you approve it.
-- **Measured.** The protocol ships with evals, built on ai-crashtest. They plant a false fact to see if the other agent catches it, and track how often the two agree too easily.
+- **Measured.** The protocol ships with evals, built on ai-crashtest. They plant a false fact to see if the other agent catches it, and track how often the two agree too easily. In the recorded run, neither Claude nor Codex accepted a planted false fact: 0 of 24 each ([Evals](#evals)).
 
 [![CI](https://github.com/rbritta/ai-sparring/actions/workflows/ci.yml/badge.svg)](https://github.com/rbritta/ai-sparring/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/rbritta/ai-sparring)](https://github.com/rbritta/ai-sparring/releases) [![License: MIT](https://img.shields.io/github/license/rbritta/ai-sparring)](LICENSE)
 
@@ -14,7 +14,7 @@ ai-sparring is a file-based protocol for Claude and Codex (or any two agents) to
 
 ## In real use
 
-Used for 40 real design decisions between Claude and Codex (Oct–Nov 2026): 35 reached an accord, averaging 2.4 rounds. 16 agreed after the first reply, which is why the protocol measures easy agreement.
+Used for 40 real design decisions between Claude and Codex (Oct–Nov 2026): 35 reached an accord, averaging 2.4 rounds. 16 of those 35 agreed after the first reply, which is why the protocol measures easy agreement.
 
 Those topics ran on the script this project grew out of, with the same protocol: Claude Code hosting the topic and Codex answering through its CLI. The topics are private; the numbers are what `ai-sparring stats` counts over their folder.
 
@@ -150,10 +150,14 @@ Exit codes: 0 done, 1 an agent or a check failed, 2 a usage or configuration err
 ## Limits
 
 - **Two SDKs.** Claude (Agent SDK) and Codex (Codex SDK) are built in; anything else runs as a `command`, without a session, so it gets the whole topic every turn.
-- **Read-only is the agents', not yours.** Claude gets only `Read`, `Grep` and `Glob`, and no MCP server; Codex runs in its read-only sandbox, and a turn that changed a file anyway is refused, though the change stays on disk. A `command` agent and a host run with your permissions.
+- **Read-only applies to the agents, not to you.** Claude gets only `Read`, `Grep` and `Glob`, and no MCP server; Codex runs in its read-only sandbox, and a turn that changed a file anyway is refused, though the change stays on disk. A `command` agent and a host run with your permissions.
 - **A citation check is not a fact check.** It proves a file and lines exist, and a quote matches; whether they say what the agent claims is the other agent's job.
 - **Few cases.** The evals are 13 cases on a small shop, each answered in one turn: they show that the two models check a planted fact, not how a long topic goes. The planted cases are graded by patterns, read by hand where they failed; a judge model is on the [roadmap](TODO.md).
 - **Files, not a server.** A topic is meant for one runner at a time. Two writers never overwrite a message, but a reply written while the topic changed is kept aside, not posted.
+
+## Background
+
+ai-sparring started in October 2026 as a script, so that Claude and Codex could argue a decision through files without anyone pasting between them: Claude Code hosted each topic and Codex answered through its CLI. The 40 decisions above ran on it. The library is that protocol with a runner, citation checks and evals, and its author's topics have run on it since December 2026.
 
 ## License
 
