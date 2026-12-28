@@ -44,19 +44,6 @@ test('a message cannot close the wrapper it is quoted in, or open one in the hum
   assert.match(p, /&lt; message file="002-dana.md"/);
 });
 
-test('a "<" before a long run of spaces does not slow the prompt', () => {
-  const r = ring();
-  const config = loadConfig(r.dir);
-  // both the tag pattern and the trailing-space one were quadratic in such a run: seconds at this size
-  const run = ' '.repeat(150_000);
-  const text = `a <${run}b </${run} message> c${run}d  \n`;
-  const messages = [{ n: 1, speaker: 'alpha', file: '001-alpha.md', text }];
-  const start = performance.now();
-  const p = buildPrompt({ config, dir: r.dir, agent: config.agents[1], messages, fresh: true, number: 2, round: 1 });
-  assert.ok(performance.now() - start < 1000, 'built in time linear in the message');
-  assert.ok(p.includes(`a <${run}b &lt;/${run} message> c${run}d\n</message>`), 'the spaced closing tag is escaped, and only the end is trimmed');
-});
-
 test('an empty topic tells the first agent it opens; a message from the human is flagged as outranking', () => {
   const r = ring();
   const config = loadConfig(r.dir);

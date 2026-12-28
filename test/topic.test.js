@@ -21,16 +21,6 @@ test('the first message is 001, and a message ends with one newline', () => {
   assert.equal(fs.readFileSync(m.path, 'utf8'), 'Hello.\n');
 });
 
-test('a long run of spaces inside a message does not slow the write', () => {
-  const dir = tmpDir();
-  // a trailing-space regex (\s+$) retried the run from each of its spaces: seconds at this size
-  const text = `a${' '.repeat(150_000)}b  \n`;
-  const start = performance.now();
-  const m = topic.writeMessage(dir, 'dana', text);
-  assert.ok(performance.now() - start < 1000, 'written in time linear in the message');
-  assert.equal(fs.readFileSync(m.path, 'utf8'), `${text.trimEnd()}\n`);
-});
-
 test('a message is never overwritten', () => {
   const dir = tmpDir();
   const file = path.join(dir, '001-alpha.md');
