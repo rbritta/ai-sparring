@@ -14,15 +14,16 @@ async function cli(args, { stdin = '', sdks } = {}) {
   return { code, out: out.join('\n'), err: err.join('\n') };
 }
 
-// two command agents that are node scripts: alpha proposes, beta accepts on its second reply
+const SCRIPTED_AGENT = path.join(__dirname, 'fixtures', 'scripted-agent.js');
+
+// two command agents that run one node script on their own replies: alpha proposes, beta accepts on its second reply
 function scriptedRing(topicName) {
   const r = ring();
   const topicDir = path.join(r.ring, topicName);
   const script = (name, replies) => {
-    const file = path.join(r.root, `${name}.js`);
-    write(file, `const fs = require('fs'); const n = fs.readdirSync(${JSON.stringify(topicDir)}).filter((f) => f.endsWith('-${name}.md')).length;
-const replies = ${JSON.stringify(replies)}; process.stdin.resume(); process.stdin.on('end', () => process.stdout.write(replies[Math.min(n, replies.length - 1)]));`);
-    return { name, kind: 'command', command: process.execPath, args: [file] };
+    const file = path.join(r.root, `${name}.json`);
+    write(file, JSON.stringify(replies));
+    return { name, kind: 'command', command: process.execPath, args: [SCRIPTED_AGENT, topicDir, name, file] };
   };
   const cfg = JSON.parse(fs.readFileSync(r.configFile, 'utf8'));
   cfg.agents = [script('alpha', ['Plan: see src/cart.js:7.\nDONE', 'Taken.\nDONE']), script('beta', ['One change: src/cart.js:70.\nDONE', 'Good.\nACCORD\nDONE'])];
