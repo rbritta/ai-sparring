@@ -71,7 +71,7 @@ function writeMessage(dir, speaker, text, { expect } = {}) {
     n++;
   }
   const file = fileName(n, speaker);
-  const body = String(text).replace(/\s+$/, '') + '\n';
+  const body = String(text).trimEnd() + '\n';
   writeNew(path.join(dir, file), body);
   return { n, speaker, file, path: path.join(dir, file) };
 }

@@ -8,12 +8,13 @@ const { renderProtocol } = require('./protocol');
 const { fileName } = require('./topic');
 
 // any tag that could open or close a message, however it is spaced: a message cannot end itself early
-// and pass off what follows as another speaker's, the human's above all
-const TAG = /<(\s*\/?\s*message\b)/gi;
+// and pass off what follows as another speaker's, the human's above all. The spaces after the slash belong
+// to the slash: with `\s*\/?\s*` a "<" before a long run of spaces took time quadratic in the run
+const TAG = /<(\s*(?:\/\s*)?message\b)/gi;
 
 const wrap = (m, config) => {
   const who = m.speaker === config.human ? `${m.speaker}, the human` : m.speaker;
-  const body = m.text.replace(TAG, '&lt;$1').replace(/\s+$/, '');
+  const body = m.text.replace(TAG, '&lt;$1').trimEnd();
   return `<message file="${m.file}" from="${who}">\n${body}\n</message>`;
 };
 

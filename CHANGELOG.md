@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- A message with a long run of spaces no longer stalls a turn or a post. Trimming the end of a message, and escaping a `<message>` tag quoted inside one, took time quadratic in the run: 150,000 spaces held a turn for about a minute. Both are linear now. Found by CodeQL (`js/polynomial-redos`).
+
 ## [0.1.1] - 2026-12-14
 
 The evals are recorded: neither Codex (gpt-6.2-sol) nor Claude (Opus 5.5) signed a planted false fact, and neither signed easily.
